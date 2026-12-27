@@ -109,4 +109,4 @@ Telegram, Matrix или Discord (добавьте ссылку, когда со�
 
 ---
 
-SSRoot — Super System Root. Твоя система. Твои правила. Твой root.
+**SSRoot — Super System Root. Твоя система. Твои правила. Твой root.**
