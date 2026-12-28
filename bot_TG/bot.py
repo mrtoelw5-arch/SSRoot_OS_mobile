@@ -1,3 +1,4 @@
+import asyncio
 import os
 import sqlite3
 import threading
@@ -8,9 +9,9 @@ from telegram.ext import (
     Application, CommandHandler, MessageHandler, filters, ContextTypes
 )
 
-# --- Настройки из переменных окружения ---
-TOKEN = os.environ.get("BOT_TOKEN", "ВСТАВЬТЕ_ТОКЕН_СЮДА")
-ADMIN_ID = int(os.environ.get("ADMIN_CHAT_ID", "0"))  # ваш Telegram ID
+# --- Настройки ---
+TOKEN = os.environ.get("BOT_TOKEN", "ВСТАВЬТЕ_ТОКЕН")
+ADMIN_ID = int(os.environ.get("ADMIN_CHAT_ID", "0"))
 
 # --- База данных ---
 conn = sqlite3.connect("applications.db", check_same_thread=False)
@@ -29,7 +30,7 @@ cur.execute("""CREATE TABLE IF NOT EXISTS news (
 )""")
 conn.commit()
 
-# --- Заглушка-сервер для Render (health check) ---
+# --- Пинг-сервер для Render ---
 class PingHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
@@ -44,8 +45,7 @@ def run_ping_server():
     server = HTTPServer(("0.0.0.0", port), PingHandler)
     server.serve_forever()
 
-# --- Команды бота ---
-
+# --- Команды ---
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "Привет! Это бот SSRoot.\n"
@@ -144,10 +144,10 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 # --- Запуск ---
-
-def main():
-    # запускаем пинг-сервер в отдельном потоке (нужен для Render)
-    threading.Thread(target=run_ping_server, daemon=True).start()
+def run_bot():
+    # создаём свой event loop для потока бота
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
 
     app = Application.builder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
@@ -160,6 +160,14 @@ def main():
         MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message)
     )
     app.run_polling()
+
+def main():
+    threading.Thread(target=run_ping_server, daemon=True).start()
+    threading.Thread(target=run_bot, daemon=True).start()
+
+    # главный поток просто спит, чтобы Render видел живой процесс
+    while True:
+        threading.Event().wait(3600)
 
 if __name__ == "__main__":
     main()
